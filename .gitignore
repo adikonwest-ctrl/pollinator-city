@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Реальные данные Ч1 не коммитим, если они большие.
+backend/data/*.geojson
+backend/data/processed/
+backend/data/mock/
+
+# Но справочник растений храним.
+!backend/data/plants.json
+
+.env
+.DS_Store
+Thumbs.db
