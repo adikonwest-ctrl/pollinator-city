@@ -5,6 +5,9 @@
 **Внутренний дедлайн:** 02.12.2026, 18:00.
 **Статус на 30.11:** end-to-end MVP работает — API + встроенная карта, 20 тестов, публичная ссылка через туннель.
 
+**GitHub:** https://github.com/adikonwest-ctrl/pollinator-city (public, pushed).
+**Публичная ссылка (туннель):** https://volt-athletes-seat-poker.trycloudflare.com
+
 ---
 
 ## 1. Цель Ч2
@@ -40,6 +43,7 @@
 - [x] Git-репозиторий, коммиты.
 - [x] `render.yaml` для деплоя на Render.
 - [x] Публичная ссылка через Cloudflare quick tunnel (см. `docs/TUNNEL.md`).
+- [x] GitHub-репозиторий: https://github.com/adikonwest-ctrl/pollinator-city (public, `gh auth login` выполнен).
 
 **Текущий источник данных:** `mixed` — растения уже из `plants.json`, остальное mock. Это нормально.
 
@@ -349,8 +353,8 @@ ngrok http 8000
 - [x] Встроенная карта (временный фронт для демо).
 - [x] Публичная ссылка через Cloudflare tunnel.
 - [x] `smoke_test.py` по публичной ссылке — PASS.
-- [ ] Запушить на GitHub (нужен `gh auth login`).
-- [ ] Задеплоить на Render (нужен GitHub-репозиторий).
+- [x] Запушить на GitHub (`gh auth login` выполнен, репозиторий public).
+- [ ] Задеплоить на Render — **нужна карта**: Render требует привязать платёжное средство даже для free-плана.
 - [ ] Отправить Ч3 базовый URL.
 - [ ] Проверить CORS из браузера с фронта Ч3.
 
