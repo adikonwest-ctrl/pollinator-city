@@ -1,0 +1,13 @@
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+.git/
+.gitignore
+backend/tests/
+backend/scripts/
+backend/.pytest_cache/
+docs/
+render.yaml
+Procfile
+run.bat
+README.md
