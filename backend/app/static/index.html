@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pollinator City — Алматы</title>
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f7f4;
+      --panel: #ffffff;
+      --ink: #1d2a22;
+      --muted: #6b7a70;
+      --green: #1f7a4d;
+      --green-dark: #145c39;
+      --line: #e2e9e3;
+      --shadow: 0 14px 34px rgba(20, 50, 35, .13);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      overflow: hidden;
+    }
+    button { font: inherit; }
+    #app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* ---------- sidebar ---------- */
+    #sidebar {
+      width: 380px;
+      min-width: 340px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      z-index: 1100;
+    }
+    .brand { display: flex; gap: 12px; align-items: center; padding: 20px 20px 12px; }
+    .brand-icon {
+      width: 46px; height: 46px; border-radius: 15px;
+      display: grid; place-items: center; font-size: 24px;
+      background: linear-gradient(135deg, #1f7a4d, #8bcf77);
+      box-shadow: 0 8px 18px rgba(31, 122, 77, .28);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+    .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 12px; }
+    .badge {
+      font-size: 11px; padding: 4px 9px; border-radius: 999px;
+      background: #edf6ef; color: var(--green); border: 1px solid #d5e9da;
+    }
+    .badge.mock { background: #fff7e6; color: #946200; border-color: #f2dfb2; }
+    .badge.mixed { background: #eef4ff; color: #2b5b9a; border-color: #d7e4fb; }
+    .badge.real { background: #e9f8ee; color: #17683e; border-color: #c8ead3; }
+    .badge.ghost { background: #f4f6f4; color: var(--muted); border-color: var(--line); }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 20px 14px; }
+    .stats div { background: #f7faf7; border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
+    .stats b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .stats span { font-size: 11px; color: var(--muted); }
+
+    .section { padding: 12px 20px 14px; border-top: 1px solid var(--line); }
+    .section-title {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+      color: var(--muted); font-weight: 700; margin-bottom: 6px;
+    }
+    .link-btn {
+      border: 0; background: transparent; color: var(--green);
+      font-size: 10px; text-transform: none; letter-spacing: 0;
+      font-weight: 600; cursor: pointer; padding: 2px 0;
+    }
+    .link-btn:hover { color: var(--green-dark); text-decoration: underline; }
+    .hint { font-size: 11px; color: var(--muted); margin: 0 0 8px; line-height: 1.35; }
+    .slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 9px 0; font-size: 12px; }
+    .slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--green); cursor: pointer; }
+    .slider output { color: var(--green-dark); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #405047; margin-top: 10px; cursor: pointer; }
+    .check input { accent-color: var(--green); }
+
+    .list-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px 8px; font-size: 11px; text-transform: uppercase;
+      letter-spacing: .09em; color: var(--muted); font-weight: 700;
+    }
+    .pill { background: #edf6ef; color: var(--green); padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .sites-list { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+    .site-item {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px; border: 1px solid transparent; border-radius: 12px;
+      background: transparent; cursor: pointer; text-align: left; transition: .15s;
+    }
+    .site-item:hover { background: #f3f8f4; border-color: #dcebe0; }
+    .site-item.active { background: #eaf5ee; border-color: #bfe0c8; }
+    .rank {
+      width: 25px; height: 25px; border-radius: 8px; background: #eef3ef;
+      color: var(--muted); display: grid; place-items: center;
+      font-size: 11px; font-weight: 700; flex: 0 0 auto;
+    }
+    .site-main { flex: 1; min-width: 0; }
+    .site-main b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .site-main small { font-size: 11px; color: var(--muted); }
+    .score {
+      min-width: 38px; text-align: center; color: #fff; font-weight: 700;
+      font-size: 12px; padding: 5px 7px; border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sidebar-footer {
+      padding: 10px 20px 14px; border-top: 1px solid var(--line);
+      font-size: 10px; color: var(--muted); line-height: 1.4;
+    }
+
+    /* ---------- map ---------- */
+    #map-wrap { position: relative; flex: 1; min-width: 0; }
+    #map { position: absolute; inset: 0; background: #dfe7df; }
+    .leaflet-container { font-family: inherit; }
+
+    #legend {
+      position: absolute; left: 16px; top: 16px; z-index: 900;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,.94); border: 1px solid var(--line);
+      border-radius: 12px; padding: 9px 11px; font-size: 10px; color: var(--muted);
+      box-shadow: var(--shadow); backdrop-filter: blur(8px);
+    }
+    .gradient {
+      width: 92px; height: 8px; border-radius: 999px;
+      background: linear-gradient(90deg, #d73027, #fc8d59, #fee08b, #91cf60, #1a9850);
+    }
+
+    #loading {
+      position: absolute; inset: 0; z-index: 1300;
+      display: grid; place-items: center;
+      background: rgba(244, 247, 244, .9);
+      color: var(--muted); font-size: 13px;
+      transition: opacity .25s;
+    }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    .spinner {
+      width: 34px; height: 34px; margin: 0 auto 10px;
+      border: 3px solid #dbe7dd; border-top-color: var(--green);
+      border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- site card ---------- */
+    #card {
+      position: absolute; top: 16px; right: 16px; width: 392px;
+      max-height: calc(100% - 200px); overflow: auto;
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 18px; box-shadow: var(--shadow); z-index: 1000;
+      transform: translateX(18px); opacity: 0; pointer-events: none; transition: .2s;
+    }
+    #card.open { transform: none; opacity: 1; pointer-events: auto; }
+    .card-head { padding: 18px 18px 0; display: flex; justify-content: space-between; gap: 12px; }
+    .card-head-right { display: flex; align-items: flex-start; gap: 8px; }
+    .card-score {
+      min-width: 34px; text-align: center; color: #fff; font-weight: 700;
+      font-size: 13px; padding: 6px 8px; border-radius: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+    .card-kicker { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+    .card-title { font-size: 18px; margin: 4px 0 0; line-height: 1.2; }
+    .close {
+      border: 0; background: #f2f5f2; width: 30px; height: 30px;
+      border-radius: 9px; cursor: pointer; font-size: 16px; color: var(--muted);
+      flex: 0 0 auto;
+    }
+    .close:hover { background: #e8eee9; }
+    .card-body { padding: 12px 18px 18px; }
+    .desc { font-size: 13px; color: #4b5b51; line-height: 1.45; margin: 0 0 12px; }
+    .factor { display: grid; grid-template-columns: 128px 1fr 34px; gap: 8px; align-items: center; font-size: 11px; margin: 6px 0; }
+    .bar { height: 7px; background: #eef3ef; border-radius: 999px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; }
+    .factor b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .impact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .impact div { background: #f7faf7; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+    .impact b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .impact span { font-size: 10px; color: var(--muted); }
+    .cost {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #f0f8f2; border: 1px solid #d8ecdd; border-radius: 12px;
+      padding: 10px 12px; margin: 12px 0; font-size: 12px;
+    }
+    .cost b { font-size: 15px; color: var(--green-dark); }
+    .plants h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 0 0 6px; }
+    .plant { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed #e7ede8; }
+    .plant:last-child { border-bottom: 0; }
+    .plant small { color: var(--muted); font-size: 10px; }
+    .plant span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .btn {
+      width: 100%; border: 0; border-radius: 12px; padding: 12px;
+      background: var(--green); color: #fff; font-weight: 700; cursor: pointer;
+      margin-top: 12px; transition: .15s;
+    }
+    .btn:hover { background: var(--green-dark); }
+    .btn.secondary { background: #eaf5ee; color: var(--green-dark); }
+
+    /* ---------- plan bar ---------- */
+    #plan-bar {
+      position: absolute; left: 16px; bottom: 16px; z-index: 950;
+      display: none; align-items: center; gap: 14px;
+      background: rgba(255,255,255,.96); backdrop-filter: blur(8px);
+      border: 1px solid var(--line); border-radius: 16px;
+      box-shadow: var(--shadow); padding: 10px 14px; font-size: 12px;
+      max-width: calc(100% - 32px);
+    }
+    #plan-bar.open { display: flex; flex-wrap: wrap; }
+    .plan-metric b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .plan-metric span { font-size: 10px; color: var(--muted); }
+    .plan-actions { display: flex; gap: 6px; margin-left: auto; }
+    .plan-actions button {
+      border: 0; background: #f2f5f2; padding: 8px 10px;
+      border-radius: 10px; cursor: pointer; font-size: 11px; color: var(--muted);
+    }
+    .plan-actions button:hover { background: #e8eee9; }
+    #plan-export { background: #eaf5ee; color: var(--green-dark); font-weight: 600; }
+    #plan-export:hover { background: #dcefe1; }
+
+    #toast {
+      position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(10px);
+      background: #1d2a22; color: #fff; padding: 10px 14px; border-radius: 10px;
+      font-size: 12px; opacity: 0; pointer-events: none; transition: .2s; z-index: 1200;
+      max-width: min(520px, 90%);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%); }
+
+    @media (max-width: 860px) {
+      #app { flex-direction: column; }
+      #map-wrap { order: 1; height: 54%; }
+      #sidebar { order: 2; width: 100%; min-width: 0; height: 46%; border-right: 0; border-top: 1px solid var(--line); }
+      .brand { padding-top: 14px; }
+      .stats { padding-bottom: 8px; }
+      .section { padding-top: 8px; padding-bottom: 8px; }
+      #card { left: 12px; right: 12px; width: auto; top: 12px; max-height: 72%; }
+      #legend { display: none; }
+      #plan-bar { left: 12px; right: 12px; bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">🐝</div>
+        <div>
+          <h1>Pollinator City</h1>
+          <p>Алматы · зелёные зоны для опылителей</p>
+        </div>
+      </div>
+
+      <div class="badges">
+        <span id="source-badge" class="badge">загрузка…</span>
+        <span class="badge ghost">MVP · 30.11</span>
+      </div>
+
+      <div class="stats">
+        <div><b id="stat-hexes">—</b><span>гексов</span></div>
+        <div><b id="stat-sites">—</b><span>участков</span></div>
+        <div><b id="stat-plants">—</b><span>растений</span></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>Приоритеты города</span>
+          <button id="reset-weights" class="link-btn" type="button">Сбросить</button>
+        </div>
+        <p class="hint">Двигайте ползунки — карта и рейтинг участков пересчитываются мгновенно.</p>
+        <label class="slider">Дефицит зелени <output id="w-green-out">30%</output>
+          <input id="w-green" type="range" min="0" max="100" value="30" />
+        </label>
+        <label class="slider">Связность зон <output id="w-conn-out">25%</output>
+          <input id="w-conn" type="range" min="0" max="100" value="25" />
+        </label>
+        <label class="slider">Люди рядом <output id="w-people-out">20%</output>
+          <input id="w-people" type="range" min="0" max="100" value="20" />
+        </label>
+        <label class="check"><input id="toggle-corridors" type="checkbox" checked /> Показывать коридоры</label>
+      </div>
+
+      <div class="list-header">
+        <span>Приоритетные участки</span>
+        <span id="sites-count" class="pill">—</span>
+      </div>
+      <div id="sites-list" class="sites-list"></div>
+
+      <div class="sidebar-footer" id="data-note">
+        Демо-прототип: синтетические данные. Архитектура готова к OSM / Sentinel-2 / WorldPop.
+        Оценки носят рекомендательный характер.
+      </div>
+    </aside>
+
+    <main id="map-wrap">
+      <div id="map"></div>
+
+      <div id="loading">
+        <div>
+          <div class="spinner"></div>
+          Загружаем данные Алматы…
+        </div>
+      </div>
+
+      <div id="legend">
+        <span>низкий</span>
+        <div class="gradient"></div>
+        <span>высокий</span>
+      </div>
+
+      <article id="card" aria-live="polite"></article>
+
+      <div id="plan-bar"></div>
+      <div id="toast"></div>
+    </main>
+  </div>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const state = {
+      map: null,
+      hexLayer: null,
+      corridorLayer: null,
+      sites: [],
+      markers: new Map(),
+      selectedId: null,
+      selectedSite: null,
+      plan: new Set(),
+      planRequest: 0,
+      lastTotals: null,
+    };
+
+    const DEFAULTS = { green: 30, conn: 25, people: 20 };
+
+    const FACTOR_LABELS = {
+      green_gap: "Дефицит зелени",
+      connectivity: "Связность",
+      water: "Близость воды",
+      vacant: "Свободная территория",
+      people: "Люди рядом",
+      barrier: "Барьеры / дороги",
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;",
+      }[char]));
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat("ru-RU").format(Math.round(value || 0));
+    }
+
+    function formatMoney(value) {
+      return `${new Intl.NumberFormat("ru-RU").format(Math.round(value || 0))} ₸`;
+    }
+
+    function formatArea(value) {
+      const area = Number(value || 0);
+      if (area >= 10000) return `${(area / 10000).toFixed(1)} га`;
+      return `${formatNumber(area)} м²`;
+    }
+
+    function scoreColor(score) {
+      if (score >= 80) return "#1a9850";
+      if (score >= 65) return "#91cf60";
+      if (score >= 50) return "#fee08b";
+      if (score >= 35) return "#fc8d59";
+      return "#d73027";
+    }
+
+    function readWeights() {
+      const green = Number($("#w-green").value) / 100;
+      const connectivity = Number($("#w-conn").value) / 100;
+      const people = Number($("#w-people").value) / 100;
+      const water = 0.10;
+      const vacant = 0.15;
+      return {
+        green, connectivity, people, water, vacant,
+        total: green + connectivity + people + water + vacant,
+      };
+    }
+
+    function weightedScore(factors, weights) {
+      const f = factors || {};
+      const weighted =
+        weights.green * (f.green_gap || 0) +
+        weights.connectivity * (f.connectivity || 0) +
+        weights.water * (f.water || 0) +
+        weights.vacant * (f.vacant || 0) +
+        weights.people * (f.people || 0);
+      return Math.max(
+        0,
+        Math.min(100, 100 * (weighted / weights.total) * (1 - 0.5 * (f.barrier || 0)))
+      );
+    }
+
+    function siteScore(site) {
+      return site.dynamicScore ?? site.score;
+    }
+
+    function hexStyle(feature) {
+      const score = feature.properties.dynamicScore ?? feature.properties.score;
+      return {
+        color: "#ffffff",
+        weight: 0.6,
+        opacity: 0.55,
+        fillColor: scoreColor(score),
+        fillOpacity: 0.64,
+      };
+    }
+
+    async function getJSON(url, options) {
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        let detail = `${response.status} ${response.statusText}`;
+        try {
+          const body = await response.json();
+          if (body.detail) detail = body.detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+      return response.json();
+    }
+
+    let toastTimer = null;
+    function toast(message) {
+      const element = $("#toast");
+      element.textContent = message;
+      element.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => element.classList.remove("show"), 3200);
+    }
+
+    function updateStats(health) {
+      $("#stat-hexes").textContent = formatNumber(health.counts.hexes);
+      $("#stat-sites").textContent = formatNumber(health.counts.sites);
+      $("#stat-plants").textContent = formatNumber(health.counts.plants);
+
+      const badge = $("#source-badge");
+      const source = health.source || "mock";
+      badge.className = `badge ${source}`;
+      badge.textContent = source === "real"
+        ? "реальные данные"
+        : source === "mixed"
+          ? "смешанные данные"
+          : "демо-данные";
+      badge.title = source === "mock"
+        ? "Сейчас используется синтетическая сетка. Реальные данные OSM подставятся автоматически."
+        : "Источник данных: " + JSON.stringify(health.sources || {});
+
+      const note = $("#data-note");
+      if (source === "real") {
+        note.textContent =
+          "Данные: OSM, Sentinel-2, WorldPop. Оценки носят рекомендательный характер.";
+      } else {
+        note.textContent =
+          "Демо-прототип: синтетические данные. Архитектура готова к OSM / Sentinel-2 / WorldPop. " +
+          "Оценки носят рекомендательный характер.";
+      }
+    }
+
+    function renderSites() {
+      const list = $("#sites-list");
+      list.innerHTML = "";
+      const sorted = [...state.sites].sort((a, b) => siteScore(b) - siteScore(a));
+
+      sorted.forEach((site, index) => {
+        const score = siteScore(site);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "site-item";
+        button.dataset.id = site.id;
+        button.classList.toggle("active", site.id === state.selectedId);
+        button.innerHTML = `
+          <span class="rank">${index + 1}</span>
+          <span class="site-main">
+            <b>${escapeHtml(site.name)}</b>
+            <small>${escapeHtml(site.district || "")} · ${formatArea(site.area_m2)}</small>
+          </span>
+          <span class="score" style="background:${scoreColor(score)}">${Math.round(score)}</span>
+        `;
+        button.addEventListener("click", () => selectSite(site.id));
+        list.appendChild(button);
+      });
+
+      $("#sites-count").textContent = String(sorted.length);
+    }
+
+    function addSiteMarkers() {
+      state.sites.forEach((site) => {
+        const [lng, lat] = site.centroid;
+        const marker = L.circleMarker([lat, lng], {
+          radius: 9,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: scoreColor(siteScore(site)),
+          fillOpacity: 1,
+        }).addTo(state.map);
+
+        marker.bindTooltip(
+          `${escapeHtml(site.name)} · ${Math.round(siteScore(site))}`,
+          { direction: "top", offset: [0, -6] }
+        );
+        marker.on("click", () => selectSite(site.id));
+        state.markers.set(site.id, marker);
+      });
+    }
+
+    function updateMarkerStyles() {
+      state.sites.forEach((site) => {
+        const marker = state.markers.get(site.id);
+        if (!marker) return;
+        const score = siteScore(site);
+        marker.setStyle({ fillColor: scoreColor(score) });
+        marker.setTooltipContent(`${escapeHtml(site.name)} · ${Math.round(score)}`);
+      });
+      highlightMarker(state.selectedId);
+    }
+
+    function highlightMarker(siteId) {
+      state.markers.forEach((marker, id) => {
+        if (id === siteId) {
+          marker.setStyle({ radius: 13, weight: 3, color: "#1d2a22" });
+          marker.bringToFront();
+        } else {
+          marker.setStyle({ radius: 9, weight: 2, color: "#ffffff" });
+        }
+      });
+    }
+
+    function renderCard(site, plants) {
+      const factors = Object.entries(FACTOR_LABELS).map(([key, label]) => {
+        const raw = Number(site.factors?.[key] || 0);
+        const value = Math.round(Math.max(0, Math.min(1, raw)) * 100);
+        const color = key === "barrier" ? "#d97706" : "#1f7a4d";
+        return `
+          <div class="factor">
+            <span>${label}</span>
+            <div class="bar"><i style="width:${value}%;background:${color}"></i></div>
+            <b>${value}%</b>
+          </div>
+        `;
+      }).join("");
+
+      const plantRows = plants.length
+        ? plants.map((plant) => `
+            <div class="plant">
+              <span>${escapeHtml(plant.name)} <small>${escapeHtml(plant.latin || "")}</small></span>
+              <span>${Math.round(Number(plant.share || 0) * 100)}%</span>
+            </div>
+          `).join("")
+        : `<div class="plant"><span>Подбор растений появится после данных Ч1</span></div>`;
+
+      const impact = site.impact || {};
+      const inPlan = state.plan.has(site.id);
+      const score = siteScore(site);
+
+      $("#card").innerHTML = `
+        <div class="card-head">
+          <div>
+            <div class="card-kicker">${escapeHtml(site.district || "Алматы")}</div>
+            <h2 class="card-title">${escapeHtml(site.name)}</h2>
+          </div>
+          <div class="card-head-right">
+            <span class="card-score" style="background:${scoreColor(score)}">${Math.round(score)}</span>
+            <button class="close" type="button" data-close aria-label="Закрыть">×</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="desc">${escapeHtml(site.description || "")}</p>
+          ${factors}
+          <div class="impact">
+            <div><b>${formatNumber(impact.trees)}</b><span>деревьев</span></div>
+            <div><b>${formatNumber(impact.co2_kg_year)} кг</b><span>CO₂ / год</span></div>
+            <div><b>−${Number(impact.cooling_c || 0).toFixed(1)} °C</b><span>охлаждение</span></div>
+          </div>
+          <div class="cost">
+            <span>Ориентировочный бюджет</span>
+            <b>${formatMoney(site.cost_kzt)}</b>
+          </div>
+          <div class="plants">
+            <h4>Что посадить</h4>
+            ${plantRows}
+          </div>
+          <button class="btn ${inPlan ? "secondary" : ""}" type="button" data-add>
+            ${inPlan ? "Убрать из плана" : "Добавить в план"}
+          </button>
+        </div>
+      `;
+      $("#card").classList.add("open");
+
+      $("#card").querySelector("[data-close]").addEventListener("click", closeCard);
+      $("#card").querySelector("[data-add]").addEventListener("click", () => togglePlan(site.id));
+    }
+
+    function closeCard() {
+      $("#card").classList.remove("open");
+      state.selectedId = null;
+      state.selectedSite = null;
+      highlightMarker(null);
+      document.querySelectorAll(".site-item").forEach((item) => item.classList.remove("active"));
+    }
+
+    async function selectSite(siteId) {
+      try {
+        state.selectedId = siteId;
+        document.querySelectorAll(".site-item").forEach((item) => {
+          item.classList.toggle("active", item.dataset.id === siteId);
+        });
+
+        const [site, plants] = await Promise.all([
+          getJSON(`/api/sites/${siteId}`),
+          getJSON(`/api/sites/${siteId}/plants`),
+        ]);
+
+        const [lng, lat] = site.centroid;
+        site.dynamicScore = weightedScore(site.factors, readWeights());
+        state.map.flyTo([lat, lng], Math.max(state.map.getZoom(), 13.5), { duration: 0.6 });
+        state.selectedSite = site;
+        highlightMarker(siteId);
+        renderCard(site, plants.plants || []);
+      } catch (error) {
+        toast(`Не удалось открыть участок: ${error.message}`);
+      }
+    }
+
+    async function togglePlan(siteId) {
+      if (state.plan.has(siteId)) state.plan.delete(siteId);
+      else state.plan.add(siteId);
+      await updatePlan();
+      if (state.selectedId === siteId) {
+        const button = document.querySelector("#card [data-add]");
+        if (button) {
+          const inPlan = state.plan.has(siteId);
+          button.textContent = inPlan ? "Убрать из плана" : "Добавить в план";
+          button.classList.toggle("secondary", inPlan);
+        }
+      }
+    }
+
+    async function updatePlan() {
+      const bar = $("#plan-bar");
+      if (!state.plan.size) {
+        state.lastTotals = null;
+        bar.classList.remove("open");
+        bar.innerHTML = "";
+        return;
+      }
+
+      const requestId = ++state.planRequest;
+      try {
+        const totals = await getJSON("/api/simulate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ site_ids: [...state.plan] }),
+        });
+        if (requestId !== state.planRequest) return;
+        state.lastTotals = totals;
+
+        bar.innerHTML = `
+          <div class="plan-metric"><b>${state.plan.size}</b><span>участков</span></div>
+          <div class="plan-metric"><b>${formatArea(totals.area_m2)}</b><span>площадь</span></div>
+          <div class="plan-metric"><b>${formatNumber(totals.plants_count)}</b><span>растений</span></div>
+          <div class="plan-metric"><b>${formatMoney(totals.cost_kzt)}</b><span>бюджет</span></div>
+          <div class="plan-metric"><b>−${Number(totals.cooling_c || 0).toFixed(1)} °C</b><span>охлаждение</span></div>
+          <div class="plan-actions">
+            <button id="plan-export" type="button">CSV</button>
+            <button id="plan-clear" type="button">Очистить</button>
+          </div>
+        `;
+        bar.classList.add("open");
+        $("#plan-clear").addEventListener("click", clearPlan);
+        $("#plan-export").addEventListener("click", exportPlan);
+      } catch (error) {
+        toast(`Не удалось посчитать план: ${error.message}`);
+      }
+    }
+
+    function exportPlan() {
+      const totals = state.lastTotals;
+      if (!totals) return;
+
+      const rows = [[
+        "Участок", "Площадь, м2", "Растений", "Бюджет, ₸",
+        "CO2, кг/год", "Охлаждение, °C",
+      ]];
+      totals.breakdown.forEach((item) => {
+        rows.push([
+          item.name, item.area_m2, item.plants_count, item.cost_kzt,
+          item.co2_kg_year, item.cooling_c,
+        ]);
+      });
+      rows.push([
+        "ИТОГО", totals.area_m2, totals.plants_count, totals.cost_kzt,
+        totals.co2_kg_year, totals.cooling_c,
+      ]);
+
+      const csv = "\uFEFF" + rows
+        .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
+        .join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "pollinator-plan.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Смета скачана: ${totals.breakdown.length} участков`);
+    }
+
+    async function clearPlan() {
+      state.plan.clear();
+      state.lastTotals = null;
+      $("#plan-bar").classList.remove("open");
+      $("#plan-bar").innerHTML = "";
+      if (state.selectedId) {
+        const button = document.querySelector("#card [data-add]");
+        if (button) {
+          button.textContent = "Добавить в план";
+          button.classList.remove("secondary");
+        }
+      }
+    }
+
+    function recalcScores() {
+      const weights = readWeights();
+
+      $("#w-green-out").textContent = `${Math.round(weights.green * 100)}%`;
+      $("#w-conn-out").textContent = `${Math.round(weights.connectivity * 100)}%`;
+      $("#w-people-out").textContent = `${Math.round(weights.people * 100)}%`;
+
+      state.sites.forEach((site) => {
+        site.dynamicScore = weightedScore(site.factors, weights);
+      });
+
+      renderSites();
+      updateMarkerStyles();
+
+      if (state.selectedSite) {
+        const score = weightedScore(state.selectedSite.factors, weights);
+        state.selectedSite.dynamicScore = score;
+        const chip = document.querySelector("#card .card-score");
+        if (chip) {
+          chip.textContent = Math.round(score);
+          chip.style.background = scoreColor(score);
+        }
+      }
+
+      if (!state.hexLayer) return;
+      state.hexLayer.eachLayer((layer) => {
+        const properties = layer.feature.properties;
+        properties.dynamicScore = weightedScore(properties.factors, weights);
+        layer.setStyle(hexStyle(layer.feature));
+        if (layer.getTooltip()) {
+          layer.setTooltipContent(`Оценка ${Math.round(properties.dynamicScore)}`);
+        }
+      });
+    }
+
+    async function init() {
+      try {
+        const [health, meta, grid, sitesData, corridors] = await Promise.all([
+          getJSON("/api/health"),
+          getJSON("/api/city/almaty/meta"),
+          getJSON("/api/city/almaty/grid"),
+          getJSON("/api/city/almaty/sites"),
+          getJSON("/api/city/almaty/corridors"),
+        ]);
+
+        updateStats(health);
+        state.sites = sitesData.sites || [];
+        renderSites();
+
+        state.map = L.map("map", { zoomControl: false, preferCanvas: true });
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "© OpenStreetMap",
+        }).addTo(state.map);
+        L.control.zoom({ position: "bottomright" }).addTo(state.map);
+
+        if (meta.bbox) {
+          const [west, south, east, north] = meta.bbox;
+          state.map.fitBounds([[south, west], [north, east]], { padding: [24, 24] });
+        } else {
+          state.map.setView([meta.center[1], meta.center[0]], 12);
+        }
+
+        state.hexLayer = L.geoJSON(grid, {
+          style: hexStyle,
+          onEachFeature: (feature, layer) => {
+            layer.bindTooltip(`Оценка ${Math.round(feature.properties.score)}`, { sticky: true });
+          },
+        }).addTo(state.map);
+
+        state.corridorLayer = L.geoJSON(corridors, {
+          style: { color: "#1f7a4d", weight: 3, opacity: 0.85, dashArray: "6 8" },
+        }).addTo(state.map);
+
+        addSiteMarkers();
+
+        $("#toggle-corridors").addEventListener("change", (event) => {
+          if (event.target.checked) state.corridorLayer.addTo(state.map);
+          else state.corridorLayer.remove();
+        });
+
+        ["w-green", "w-conn", "w-people"].forEach((id) => {
+          $(`#${id}`).addEventListener("input", recalcScores);
+        });
+
+        $("#reset-weights").addEventListener("click", () => {
+          $("#w-green").value = DEFAULTS.green;
+          $("#w-conn").value = DEFAULTS.conn;
+          $("#w-people").value = DEFAULTS.people;
+          recalcScores();
+          toast("Веса сброшены к базовым");
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && state.selectedId) closeCard();
+        });
+
+        recalcScores();
+        $("#loading").classList.add("hidden");
+        setTimeout(() => $("#loading")?.remove(), 400);
+      } catch (error) {
+        $("#source-badge").textContent = "нет связи";
+        $("#source-badge").className = "badge mock";
+        $("#loading").innerHTML = `
+          <div style="text-align:center;max-width:340px;padding:20px">
+            <div style="font-size:30px;margin-bottom:8px">⚠️</div>
+            <b style="color:#1d2a22">API недоступен</b>
+            <p style="margin:8px 0 0">${escapeHtml(error.message)}</p>
+            <p style="margin:8px 0 0">Проверьте соединение и обновите страницу.</p>
+          </div>
+        `;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

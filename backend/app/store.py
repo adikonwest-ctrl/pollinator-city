@@ -11,6 +11,124 @@ from .simulate import simulate_sites
 logger = logging.getLogger(__name__)
 
 
+def _as_float(value: Any, default: float | None = 0.0) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_site(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+
+    site_id = raw.get("id")
+    name = raw.get("name")
+    centroid = raw.get("centroid")
+
+    if not isinstance(site_id, str) or not site_id.strip():
+        return None
+    if not isinstance(name, str) or not name.strip():
+        return None
+    if not isinstance(centroid, (list, tuple)) or len(centroid) != 2:
+        return None
+
+    lng = _as_float(centroid[0], None)
+    lat = _as_float(centroid[1], None)
+    if lng is None or lat is None:
+        return None
+    if not (-180 <= lng <= 180 and -90 <= lat <= 90):
+        return None
+
+    raw_factors = raw.get("factors")
+    factors: dict[str, float] = {}
+    if isinstance(raw_factors, dict):
+        for key, value in raw_factors.items():
+            if isinstance(key, str):
+                number = _as_float(value, None)
+                if number is not None:
+                    factors[key] = number
+
+    raw_impact = raw.get("impact")
+    impact: dict[str, float | int] = {}
+    if isinstance(raw_impact, dict):
+        impact = {
+            "trees": int(_as_float(raw_impact.get("trees"), 0) or 0),
+            "co2_kg_year": _as_float(raw_impact.get("co2_kg_year"), 0) or 0,
+            "cooling_c": _as_float(raw_impact.get("cooling_c"), 0) or 0,
+            "pollinator_index": _as_float(
+                raw_impact.get("pollinator_index"), 0
+            ) or 0,
+        }
+
+    raw_plants = raw.get("plants")
+    plants: list[dict[str, Any]] = []
+    if isinstance(raw_plants, list):
+        for ref in raw_plants:
+            if isinstance(ref, dict) and isinstance(ref.get("id"), str):
+                plants.append(
+                    {
+                        "id": ref["id"],
+                        "share": _as_float(ref.get("share"), 0) or 0,
+                    }
+                )
+
+    return {
+        **raw,
+        "id": site_id,
+        "name": name,
+        "district": raw.get("district") if isinstance(raw.get("district"), str) else None,
+        "centroid": [lng, lat],
+        "area_m2": _as_float(raw.get("area_m2"), 0) or 0,
+        "score": max(0.0, min(100.0, _as_float(raw.get("score"), 0) or 0)),
+        "factors": factors,
+        "description": raw.get("description")
+        if isinstance(raw.get("description"), str)
+        else "",
+        "plants": plants,
+        "cost_kzt": int(_as_float(raw.get("cost_kzt"), 0) or 0),
+        "plants_count": int(_as_float(raw.get("plants_count"), 0) or 0),
+        "impact": {
+            "trees": int(impact.get("trees", 0)),
+            "co2_kg_year": float(impact.get("co2_kg_year", 0)),
+            "cooling_c": float(impact.get("cooling_c", 0)),
+            "pollinator_index": float(impact.get("pollinator_index", 0)),
+        },
+    }
+
+
+def _normalize_plant(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    plant_id = raw.get("id")
+    name = raw.get("name")
+    if not isinstance(plant_id, str) or not plant_id.strip():
+        return None
+    if not isinstance(name, str) or not name.strip():
+        return None
+
+    months: list[int] = []
+    raw_months = raw.get("bloom_months")
+    if isinstance(raw_months, list):
+        for month in raw_months:
+            number = _as_float(month, None)
+            if number is not None and 1 <= number <= 12:
+                months.append(int(number))
+
+    return {
+        **raw,
+        "id": plant_id,
+        "name": name,
+        "type": raw.get("type") if isinstance(raw.get("type"), str) else "",
+        "bloom_months": sorted(set(months)),
+        "water_need": raw.get("water_need")
+        if isinstance(raw.get("water_need"), str)
+        else "",
+        "native": bool(raw.get("native")),
+        "pollinator_value": _as_float(raw.get("pollinator_value"), 0) or 0,
+    }
+
+
 class DataStore:
     """Хранилище данных.
 
@@ -30,7 +148,9 @@ class DataStore:
             "corridors.geojson", lambda: mock_corridors(self.sites), "corridors"
         )
         self._sites_by_id = {
-            site["id"]: site for site in self.sites if isinstance(site, dict) and "id" in site
+            site["id"]: site
+            for site in self.sites
+            if isinstance(site, dict) and "id" in site
         }
 
     @property
@@ -64,12 +184,25 @@ class DataStore:
     ) -> dict[str, Any]:
         data = self._load_json(filename)
         if isinstance(data, dict):
-            if data.get("type") == "FeatureCollection" and isinstance(
-                data.get("features"), list
+            features = data.get("features")
+            if (
+                data.get("type") == "FeatureCollection"
+                and isinstance(features, list)
+                and features
+                and all(
+                    isinstance(feature, dict)
+                    and isinstance(feature.get("geometry"), dict)
+                    and isinstance(feature.get("properties"), dict)
+                    for feature in features
+                )
             ):
                 self.sources[source_key] = "real"
                 return data
-            message = f"{filename}: ожидался GeoJSON FeatureCollection"
+
+            message = (
+                f"{filename}: ожидался непустой FeatureCollection, "
+                "где у каждого feature есть geometry и properties"
+            )
             logger.warning(message)
             self.warnings.append(message)
 
@@ -80,12 +213,29 @@ class DataStore:
         data = self._load_json("sites.json")
         if isinstance(data, dict) and isinstance(data.get("sites"), list):
             data = data["sites"]
-        if isinstance(data, list) and all(isinstance(item, dict) for item in data):
-            self.sources["sites"] = "real"
-            return data
+
+        if isinstance(data, list) and data:
+            sites: list[dict[str, Any]] = []
+            skipped = 0
+            for item in data:
+                site = _normalize_site(item)
+                if site is None:
+                    skipped += 1
+                else:
+                    sites.append(site)
+
+            if sites:
+                self.sources["sites"] = "real"
+                if skipped:
+                    message = (
+                        f"sites.json: пропущено {skipped} участков с неверным форматом"
+                    )
+                    logger.warning(message)
+                    self.warnings.append(message)
+                return sites
 
         if data is not None:
-            message = "sites.json: ожидался список участков или объект с ключом sites"
+            message = "sites.json: не найдено ни одного корректного участка"
             logger.warning(message)
             self.warnings.append(message)
 
@@ -96,12 +246,29 @@ class DataStore:
         data = self._load_json("plants.json")
         if isinstance(data, dict) and isinstance(data.get("plants"), list):
             data = data["plants"]
-        if isinstance(data, list) and all(isinstance(item, dict) for item in data):
-            self.sources["plants"] = "real"
-            return data
+
+        if isinstance(data, list) and data:
+            plants: list[dict[str, Any]] = []
+            skipped = 0
+            for item in data:
+                plant = _normalize_plant(item)
+                if plant is None:
+                    skipped += 1
+                else:
+                    plants.append(plant)
+
+            if plants:
+                self.sources["plants"] = "real"
+                if skipped:
+                    message = (
+                        f"plants.json: пропущено {skipped} растений с неверным форматом"
+                    )
+                    logger.warning(message)
+                    self.warnings.append(message)
+                return plants
 
         if data is not None:
-            message = "plants.json: ожидался список растений"
+            message = "plants.json: не найдено ни одного корректного растения"
             logger.warning(message)
             self.warnings.append(message)
 
@@ -119,6 +286,8 @@ class DataStore:
         catalog = {plant["id"]: plant for plant in self.plants}
         result: list[dict[str, Any]] = []
         for ref in site.get("plants", []):
+            if not isinstance(ref, dict):
+                continue
             plant = catalog.get(ref.get("id"))
             if plant is None:
                 continue
@@ -143,7 +312,8 @@ class DataStore:
                 continue
             if native is not None and bool(plant.get("native")) != native:
                 continue
-            if month is not None and month not in plant.get("bloom_months", []):
+            months = plant.get("bloom_months") or []
+            if month is not None and month not in months:
                 continue
             if text:
                 haystack = f"{plant.get('name', '')} {plant.get('latin', '')}".lower()

@@ -114,7 +114,10 @@ def city_sites(
     store: DataStore = Depends(get_store),
 ) -> dict[str, Any]:
     _check_city(slug)
-    sites = store.sites[:limit] if limit else store.sites
+    ordered = sorted(
+        store.sites, key=lambda site: float(site.get("score", 0)), reverse=True
+    )
+    sites = ordered[:limit] if limit else ordered
     return {
         "city": CITY_NAME,
         "slug": CITY_SLUG,

@@ -5,10 +5,17 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_root() -> None:
+def test_root_serves_app() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json()["service"] == "Pollinator City API"
+    assert "text/html" in response.headers["content-type"]
+    assert "Pollinator City" in response.text
+
+
+def test_static_assets() -> None:
+    response = client.get("/static/vendor/leaflet/leaflet.js")
+    assert response.status_code == 200
+    assert "Leaflet" in response.text
 
 
 def test_health() -> None:
@@ -51,12 +58,26 @@ def test_grid() -> None:
     }
 
 
+def test_grid_covers_all_sites() -> None:
+    meta = client.get("/api/city/almaty/meta").json()
+    west, south, east, north = meta["bbox"]
+
+    sites = client.get("/api/city/almaty/sites").json()["sites"]
+    for site in sites:
+        lng, lat = site["centroid"]
+        assert west <= lng <= east, site["id"]
+        assert south <= lat <= north, site["id"]
+
+
 def test_sites() -> None:
     response = client.get("/api/city/almaty/sites")
     assert response.status_code == 200
     data = response.json()
     assert data["count"] == 10
     assert data["sites"][0]["id"].startswith("site-")
+
+    scores = [site["score"] for site in data["sites"]]
+    assert scores == sorted(scores, reverse=True)
 
 
 def test_site() -> None:
@@ -105,6 +126,17 @@ def test_simulate() -> None:
     assert data["cost_kzt"] > 0
     assert data["plants_count"] > 0
     assert len(data["breakdown"]) == 2
+
+
+def test_simulate_deduplicates_sites() -> None:
+    response = client.post(
+        "/api/simulate", json={"site_ids": ["site-001", "site-001"]}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["site_ids"] == ["site-001"]
+    assert data["area_m2"] == 12500
+    assert len(data["breakdown"]) == 1
 
 
 def test_simulate_unknown_site() -> None:

@@ -6,7 +6,8 @@ from typing import Any
 from .config import CITY_CENTER_LAT, CITY_CENTER_LNG
 
 # Mock H3-like grid. Ч1 заменит это реальными гексами из OSM/NDVI.
-HEX_RADIUS = 10
+# Радиус 26 покрывает весь Алматы: от Алатауского района до ТЭЦ-2.
+HEX_RADIUS = 26
 HEX_SIZE_DEG = 0.0025
 HEX_AREA_KM2 = round(2.598 * (HEX_SIZE_DEG * 111.0) ** 2, 4)
 

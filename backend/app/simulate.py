@@ -7,11 +7,12 @@ def simulate_sites(
     sites: list[dict[str, Any]], site_ids: list[str]
 ) -> dict[str, Any]:
     by_id = {site["id"]: site for site in sites}
-    unknown = [site_id for site_id in site_ids if site_id not in by_id]
+    unique_ids = list(dict.fromkeys(site_ids))
+    unknown = [site_id for site_id in unique_ids if site_id not in by_id]
     if unknown:
         raise KeyError(unknown)
 
-    selected = [by_id[site_id] for site_id in site_ids]
+    selected = [by_id[site_id] for site_id in unique_ids]
 
     total_area = sum(float(site.get("area_m2", 0)) for site in selected)
     total_cost = sum(int(site.get("cost_kzt", 0)) for site in selected)
@@ -50,7 +51,7 @@ def simulate_sites(
         )
 
     return {
-        "site_ids": site_ids,
+        "site_ids": unique_ids,
         "area_m2": round(total_area, 1),
         "plants_count": total_plants,
         "cost_kzt": total_cost,
