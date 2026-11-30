@@ -108,7 +108,7 @@ Health: `http://127.0.0.1:8000/api/health`
     "corridors": "mock"
   },
   "counts": {
-    "hexes": 331,
+    "hexes": 2107,
     "sites": 10,
     "plants": 15,
     "corridors": 5
