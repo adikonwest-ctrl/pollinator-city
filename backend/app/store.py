@@ -18,6 +18,32 @@ def _as_float(value: Any, default: float | None = 0.0) -> float | None:
         return default
 
 
+def _parse_bool(value: Any, default: bool = False) -> bool:
+    """Разбирает логическое значение из любого разумного типа (bool, число, строка)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "y", "да", "+"}
+    return default
+
+
+def _normalize_hex_properties(properties: dict[str, Any]) -> dict[str, Any]:
+    """Приводит score и factors к числам — чтобы фронт не падал на строках от Ч1."""
+    result = dict(properties)
+    score = _as_float(properties.get("score"), None)
+    if score is not None:
+        result["score"] = round(max(0.0, min(100.0, score)), 3)
+    factors = properties.get("factors")
+    if isinstance(factors, dict):
+        result["factors"] = {
+            str(key): (_as_float(value, 0.0) or 0.0)
+            for key, value in factors.items()
+        }
+    return result
+
+
 def _normalize_site(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
@@ -124,7 +150,7 @@ def _normalize_plant(raw: Any) -> dict[str, Any] | None:
         "water_need": raw.get("water_need")
         if isinstance(raw.get("water_need"), str)
         else "",
-        "native": bool(raw.get("native")),
+        "native": _parse_bool(raw.get("native")),
         "pollinator_value": _as_float(raw.get("pollinator_value"), 0) or 0,
     }
 
@@ -196,6 +222,11 @@ class DataStore:
                     for feature in features
                 )
             ):
+                if source_key == "grid":
+                    for feature in features:
+                        properties = feature.get("properties")
+                        if isinstance(properties, dict):
+                            feature["properties"] = _normalize_hex_properties(properties)
                 self.sources[source_key] = "real"
                 return data
 

@@ -116,6 +116,30 @@ def main() -> int:
         fail("simulate", exc)
         ok = False
 
+    try:
+        missing = httpx.get(f"{BASE_URL}/api/sites/site-999", timeout=TIMEOUT)
+        assert missing.status_code == 404, f"ожидался 404, получен {missing.status_code}"
+        print("OK    404 на несуществующий участок")
+    except Exception as exc:  # noqa: BLE001
+        fail("404 site", exc)
+        ok = False
+
+    try:
+        bad_city = httpx.get(f"{BASE_URL}/api/city/astana/grid", timeout=TIMEOUT)
+        assert bad_city.status_code == 404, f"ожидался 404, получен {bad_city.status_code}"
+        print("OK    404 на несуществующий город")
+    except Exception as exc:  # noqa: BLE001
+        fail("404 city", exc)
+        ok = False
+
+    try:
+        empty = httpx.post(f"{BASE_URL}/api/simulate", json={"site_ids": []}, timeout=TIMEOUT)
+        assert empty.status_code == 422, f"ожидался 422, получен {empty.status_code}"
+        print("OK    422 на пустой запрос simulate")
+    except Exception as exc:  # noqa: BLE001
+        fail("422 simulate", exc)
+        ok = False
+
     print("RESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 

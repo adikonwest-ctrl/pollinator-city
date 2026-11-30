@@ -20,7 +20,11 @@ HEXES = {
                     [[76.9, 43.2], [76.91, 43.2], [76.91, 43.21], [76.9, 43.2]]
                 ],
             },
-            "properties": {"h3": "test", "score": 50, "factors": {}},
+            "properties": {
+                "h3": "test",
+                "score": "50.0",
+                "factors": {"green_gap": "0.5", "barrier": "0.2"},
+            },
         }
     ],
 }
@@ -54,7 +58,16 @@ PLANTS = [
         "bloom_months": [5, "6", 13],
         "water_need": "средняя",
         "native": 1,
-    }
+    },
+    {
+        "id": "p2",
+        "name": "Люцерна",
+        "latin": "Medicago sativa",
+        "type": "трава",
+        "bloom_months": [5, 6, 7],
+        "water_need": "средняя",
+        "native": "false",
+    },
 ]
 
 CORRIDORS = {
@@ -106,6 +119,12 @@ def test_real_files_are_loaded_and_normalized(tmp_path: Path) -> None:
     plant = store.plants[0]
     assert plant["bloom_months"] == [5, 6]
     assert plant["native"] is True
+
+    assert store.plants[1]["native"] is False  # "false" строка → False
+
+    hex_props = store.hexes["features"][0]["properties"]
+    assert hex_props["score"] == 50.0  # строка "50.0" → число
+    assert hex_props["factors"]["green_gap"] == 0.5
 
 
 def test_invalid_sites_fall_back_to_mock(tmp_path: Path) -> None:
