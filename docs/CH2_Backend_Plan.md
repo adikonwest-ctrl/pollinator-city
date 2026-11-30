@@ -33,6 +33,8 @@
 - [x] `run.bat`, `Procfile`, `requirements.txt`.
 - [x] `scripts/smoke_test.py`.
 - [x] README.
+- [x] Git-репозиторий, первый коммит `6256a29`.
+- [x] `render.yaml` для деплоя на Render.
 
 **Текущий источник данных:** `mixed` — растения уже из `plants.json`, остальное mock. Это нормально.
 
