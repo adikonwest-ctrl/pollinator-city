@@ -1,43 +1,23 @@
-# Временная публичная ссылка
+# Публичная ссылка (туннель) — управление
 
-**URL:** https://volt-athletes-seat-poker.trycloudflare.com
+> Постоянная ссылка уже есть: **https://adikonwest-ctrl.github.io/pollinator-city/**
+> Туннель ниже — только для доступа к живому FastAPI `/docs`, когда это нужно.
 
-Это быстрый туннель Cloudflare без аккаунта. Он живёт, пока запущены:
-
-- API на `127.0.0.1:8000`;
-- процесс `cloudflared`.
-
-Если ноутбук уснёт, закроется терминал или пропадёт интернет — ссылка умрёт.
-Для финальной сдачи используем Render, а это ссылка только для разработки и проверки с телефона.
-
-## Проверка
+## Управление одной командой
 
 ```powershell
-cd C:\Users\Adilet\pollinator-city\backend
-python scripts\smoke_test.py https://volt-athletes-seat-poker.trycloudflare.com
+cd C:\Users\Adilet\pollinator-city
+.\manage.ps1 start     # API + туннель, напечатает ссылку
+.\manage.ps1 status    # статус
+.\manage.ps1 stop      # остановить
+.\manage.ps1 restart   # перезапуск
 ```
 
-## Перезапуск
+Ссылка туннеля сохраняется в `%TEMP%\pollinator-city\public_url.txt`.
 
-Терминал 1:
+## Важно
 
-```powershell
-cd C:\Users\Adilet\pollinator-city\backend
-.\run.bat
-```
-
-Терминал 2:
-
-```powershell
-cloudflared tunnel --url http://127.0.0.1:8000
-```
-
-Новая ссылка будет в выводе `cloudflared`.
-
-## Остановить текущие процессы
-
-```powershell
-Stop-Process -Id 36396,30560 -Force
-```
-
-PID могут измениться после перезапуска — проверяй через `Get-Process python,cloudflared`.
+- Туннель Cloudflare — временный: ссылка меняется при каждом перезапуске и
+  умирает, если ноутбук уснул или пропал интернет.
+- Для сдачи используй **постоянную** ссылку на GitHub Pages (см. выше).
+- Локально API доступен без туннеля: `http://127.0.0.1:8000` (Swagger `/docs`).

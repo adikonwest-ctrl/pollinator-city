@@ -6,7 +6,7 @@
 **Статус на 30.11:** end-to-end MVP работает — API + встроенная карта, 20 тестов, публичная ссылка через туннель.
 
 **GitHub:** https://github.com/adikonwest-ctrl/pollinator-city (public, pushed).
-**Публичная ссылка (туннель):** https://volt-athletes-seat-poker.trycloudflare.com
+**Постоянная ссылка (GitHub Pages):** https://adikonwest-ctrl.github.io/pollinator-city/
 
 ---
 
