@@ -725,7 +725,17 @@
       }
     }
 
+    let recalcQueued = false;
     function recalcScores() {
+      if (recalcQueued) return;
+      recalcQueued = true;
+      requestAnimationFrame(() => {
+        recalcQueued = false;
+        applyRecalc();
+      });
+    }
+
+    function applyRecalc() {
       const weights = readWeights();
 
       $("#w-green-out").textContent = `${Math.round(weights.green * 100)}%`;
